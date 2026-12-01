@@ -1,5 +1,12 @@
 # @letters-patent/google
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - letters-patent@0.0.5
+
 ## 0.0.4
 
 ### Patch Changes

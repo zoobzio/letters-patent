@@ -1,5 +1,14 @@
 # letters-patent
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @letters-patent/core@0.0.5
+  - @letters-patent/sdk@0.0.5
+  - @letters-patent/schema@0.0.5
+
 ## 0.0.4
 
 ### Patch Changes

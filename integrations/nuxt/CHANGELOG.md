@@ -1,5 +1,13 @@
 # @letters-patent/nuxt
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [[`49c3cfa`](https://github.com/zoobzio/letters-patent/commit/49c3cfa99d967a7469c3d5d4a8ca8665ff54b313)]:
+  - @letters-patent/kit@0.0.5
+  - letters-patent@0.0.5
+
 ## 0.0.4
 
 ### Patch Changes
