@@ -21,7 +21,7 @@ export class MalformedConfigError extends Error {
 
   constructor(path: string) {
     super(
-      `@letters-patent/kit: ${path} must default-export a config (defineConfig({ resource }))`,
+      `@letters-patent/kit: ${path} must default-export a config (defineConfig({ ... }))`,
     );
     this.name = "MalformedConfigError";
     this.path = path;
@@ -56,5 +56,20 @@ export class InvalidDocumentError extends Error {
     this.name = "InvalidDocumentError";
     this.origin = origin;
     this.path = path;
+  }
+}
+
+/**
+ * Thrown when a preset cannot join the build: it does not resolve to a kit
+ * build, or it disagrees with another layer about a claim or an issuer
+ * they share. `preset` holds the preset as the config names it.
+ */
+export class InvalidPresetError extends Error {
+  readonly preset: string;
+
+  constructor(preset: string, message: string, options?: ErrorOptions) {
+    super(`@letters-patent/kit: the preset "${preset}" ${message}`, options);
+    this.name = "InvalidPresetError";
+    this.preset = preset;
   }
 }

@@ -12,28 +12,62 @@ import {
   MissingConfigError,
 } from "./error";
 import { inside, normalize } from "./source";
+import { isText, repeated } from "./util";
 
 /** Whether a value is a source designator: a string or a URL. */
 const isSource = (value: unknown): value is string | URL =>
   (typeof value === "string" && value !== "") || value instanceof URL;
 
-/**
- * Whether a value is a plain record with a `resource` source.
- * {@link validate} checks the other members.
- */
-const isConfig = (value: unknown): value is KitConfig =>
-  record(value) && isSource(value.resource);
+/** Whether a value is a plain record. {@link validate} checks its members. */
+const isConfig = (value: unknown): value is KitConfig => record(value);
+
+/** Whether a value is a scope: one non-empty token (RFC 6749 §3.3). */
+const isScope = (value: unknown): value is string =>
+  typeof value === "string" && value !== "" && !/\s/.test(value);
 
 /**
  * Checks a config against its rules before any document is read: every
- * source is a string or URL, every issuer id is a usable file name, every
- * `types` entry is a bare keyword, and `outDir` stays inside the project.
+ * source is a string or URL, the scopes are a list of tokens and stand in
+ * for a resource document only, the presets are a list of names, every
+ * issuer id is a usable file name, every `types` entry is a bare keyword,
+ * and `outDir` stays inside the project.
  *
  * @throws InvalidConfigError when a rule is broken.
  */
 export const validate = (config: KitConfig): void => {
-  if (!isSource(config.resource)) {
+  if (config.resource !== undefined && !isSource(config.resource)) {
     throw new InvalidConfigError("resource", "resource must be a path or URL");
+  }
+  if (config.scopes !== undefined) {
+    if (config.resource !== undefined) {
+      throw new InvalidConfigError(
+        "scopes",
+        "scopes cannot be set beside resource; a resource document names its scopes under scopes_supported",
+      );
+    }
+    if (!Array.isArray(config.scopes) || !config.scopes.every(isScope)) {
+      throw new InvalidConfigError(
+        "scopes",
+        "scopes must be a list of scope names, each a single non-empty token",
+      );
+    }
+    const twice = repeated(config.scopes);
+    if (twice.length > 0) {
+      throw new InvalidConfigError(
+        "scopes",
+        `scopes repeats ${twice.join(", ")}`,
+      );
+    }
+  }
+  if (
+    config.presets !== undefined &&
+    (!Array.isArray(config.presets) ||
+      !config.presets.every((preset) => isText(preset)))
+  ) {
+    throw new InvalidConfigError(
+      "presets",
+      "presets must be a list of kit builds, each a package or a path",
+    );
   }
   if (config.claims !== undefined && !isSource(config.claims)) {
     throw new InvalidConfigError("claims", "claims must be a path or URL");

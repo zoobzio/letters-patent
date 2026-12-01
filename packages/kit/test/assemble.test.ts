@@ -50,7 +50,7 @@ const google: Issuer = {
 
 describe("assemble", () => {
   it("builds and proves the contract from the documents", () => {
-    const { contract, schema } = assemble(resource, claims);
+    const { contract, schema } = assemble(resource.scopes_supported, claims);
     expect(contract).toEqual({
       scopes: ["docs:read", "docs:write"],
       roles: ["admin", "editor"],
@@ -62,7 +62,7 @@ describe("assemble", () => {
   });
 
   it("builds empty vocabularies without a claims request", () => {
-    expect(assemble(resource).contract).toEqual({
+    expect(assemble(resource.scopes_supported).contract).toEqual({
       scopes: ["docs:read", "docs:write"],
       roles: [],
       groups: [],
@@ -73,8 +73,12 @@ describe("assemble", () => {
 
   it("names the path when the assembled contract fails the schema", () => {
     const broken = { ...claims, roles: ["admin", "admin"] };
-    expect(() => assemble(resource, broken)).toThrow(InvalidDocumentError);
-    expect(() => assemble(resource, broken)).toThrow(/roles\.1/);
+    expect(() => assemble(resource.scopes_supported, broken)).toThrow(
+      InvalidDocumentError,
+    );
+    expect(() => assemble(resource.scopes_supported, broken)).toThrow(
+      /roles\.1/,
+    );
   });
 });
 
@@ -95,7 +99,7 @@ describe("lower", () => {
 
 describe("describe", () => {
   it("describes the contract with titled names and the given descriptions", () => {
-    const { contract } = assemble(resource, claims);
+    const { contract } = assemble(resource.scopes_supported, claims);
     const described = manifest(contract, claims, {
       scopes: { "docs:read": "Read documents" },
       roles: { admin: "Full control" },
@@ -122,7 +126,7 @@ describe("describe", () => {
   });
 
   it("derives a manifest from a bare contract", () => {
-    const described = manifest(assemble(resource).contract);
+    const described = manifest(assemble(resource.scopes_supported).contract);
     expect(described.scopes.map((entry) => entry.id)).toEqual([
       "docs:read",
       "docs:write",

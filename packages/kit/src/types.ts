@@ -19,17 +19,45 @@ export interface Describe {
 
 /**
  * The authored `patent.config.ts`: which standard documents the contract is
- * built from, and where the build writes.
+ * built from, the presets it extends, and where the build writes.
  */
 export interface KitConfig {
   /**
    * The app's OAuth 2.0 Protected Resource Metadata (RFC 9728). Its
    * `scopes_supported` is the scope vocabulary; its `authorization_servers`
    * name the issuers the app trusts. The build re-emits the document as
-   * `resource.json`, ready to serve at
-   * `/.well-known/oauth-protected-resource`.
+   * `resource.json`, with the scopes of the presets beside its own, ready
+   * to serve at `/.well-known/oauth-protected-resource`.
+   *
+   * The document describes one deployed resource, so only an app has one.
+   * A package that is no resource of its own — a preset that apps extend —
+   * leaves it out and names its scopes under `scopes`; its build writes no
+   * `resource.json`.
    */
-  resource: Source;
+  resource?: Source;
+
+  /**
+   * The scope vocabulary of a build with no resource document: a preset's
+   * own scopes. A config with `resource` names its scopes in the document,
+   * and cannot set this.
+   */
+  scopes?: string[];
+
+  /**
+   * The presets the build extends: kit builds whose scopes, claims,
+   * descriptions, and issuers join the build ahead of the project's own.
+   * Each is a package that exports a kit build (`./config`, `./manifest`,
+   * `./issuers`, `./issuers/<id>`), a sub-path of a package that holds one
+   * (`@acme/framework/patents`), or a path to the output directory of one.
+   * The presets apply in the order listed, then the project.
+   *
+   * A preset only adds. The vocabularies join, each member once. A claim
+   * two layers request must be the same claim in both — the same literals,
+   * the same type — and is essential when either says so. A description of
+   * a later layer replaces an earlier one. An issuer id two layers share
+   * must name the same issuer. Defaults to none.
+   */
+  presets?: string[];
 
   /**
    * An OpenID Connect claims request (OIDC Core §5.5): the claims the app
@@ -184,6 +212,28 @@ export interface Manifest {
 }
 
 /**
+ * One layer of a build: what a preset, or the project itself, brings.
+ * {@link merge} joins the layers into the one the contract is assembled
+ * from.
+ */
+export interface Layer {
+  /** The preset the layer came from, as the config names it. The project's own layer has none. */
+  preset?: string;
+
+  /** The layer's scopes. */
+  scopes: string[];
+
+  /** The layer's claims request, read apart. */
+  claims: Claims;
+
+  /** The layer's descriptions. */
+  describe: Describe;
+
+  /** The layer's issuers. */
+  issuers: Issuer[];
+}
+
+/**
  * The validated core of a build: what the emitters read. A consumer that
  * holds only a contract — a framework module given one inline — omits the
  * rest; the emitters then derive a manifest with titled ids and write no
@@ -204,22 +254,25 @@ export interface Core {
 }
 
 /**
- * A resolved config: the {@link Core} with every member present, the output
- * directory, the local documents the build read, and the warnings the
- * verification raised.
+ * A resolved config: the {@link Core} with its issuers and manifest
+ * present, the output directory, the local documents the build read, and
+ * the warnings the verification raised. `resource` is present when the
+ * config names a resource document, with the scopes of every layer.
  */
 export interface Kit extends Core {
-  resource: Resource;
   issuers: Issuer[];
   manifest: Manifest;
+
+  /** The claims of every layer, merged. */
   claims: Claims;
 
   /** The output directory, normalized and relative to the project root. */
   outDir: string;
 
   /**
-   * The absolute path of each local document the build read. A dev server
-   * watches these paths to rebuild on change.
+   * The absolute path of each local document the build read, and of each
+   * module of a preset. A dev server watches these paths to rebuild on
+   * change.
    */
   documents: string[];
 

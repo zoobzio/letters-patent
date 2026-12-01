@@ -1,0 +1,5 @@
+{
+  "id_token": {
+    "plan": { "essential": true, "values": ["free", "team", "enterprise"] }
+  }
+}

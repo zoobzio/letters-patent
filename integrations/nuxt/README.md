@@ -186,6 +186,10 @@ typed by the contract, so an undeclared member fails to compile.
 | `prefix`   | `"/api/auth"`      | The route prefix the auth endpoints live under. The handler file must sit at the matching Nitro path (`server/api/auth/[action].ts` for the default). |
 | `login`    | `"/login"`         | The route the `auth` middleware sends unauthenticated visitors to, with the attempted path as a `redirect` query parameter.                           |
 
+A kit config can list `presets` of its own: kit builds whose scopes and
+claims join the app's. The module builds them in with the config, and Nuxt
+watches their modules with the documents.
+
 ## How it works
 
 - At build time the module resolves the contract — inline and proven,

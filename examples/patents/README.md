@@ -14,11 +14,16 @@ export default defineNuxtConfig({
 });
 ```
 
-| Document                  | Standard                      | Gives                                                      |
-| ------------------------- | ----------------------------- | ---------------------------------------------------------- |
-| `src/resource.json`       | RFC 9728                      | `docs:read`, `docs:write`, `billing:manage`                |
-| `src/claims.json`         | OIDC Core §5.5 claims request | roles, groups, entitlements, `plan`, `workspace`, `locale` |
-| `src/issuers/google.json` | OIDC Discovery, vendored      | Google's endpoints and capabilities                        |
+| Document                  | Standard                      | Gives                                              |
+| ------------------------- | ----------------------------- | -------------------------------------------------- |
+| `src/resource.json`       | RFC 9728                      | `docs:read`, `docs:write`                          |
+| `src/claims.json`         | OIDC Core §5.5 claims request | roles, groups, entitlements, `workspace`, `locale` |
+| `src/issuers/google.json` | OIDC Discovery, vendored      | Google's endpoints and capabilities                |
+
+The `billing:manage` scope and the `plan` claim are not in these documents:
+they come from the [billing preset](../billing), which the config lists
+under `presets`. The build puts them ahead of the package's own, and the
+`resource.json` it writes lists the scopes of both.
 
 ```sh
 pnpm build   # patent build → .dist/

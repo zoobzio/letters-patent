@@ -40,6 +40,7 @@
     "letters-patent": "workspace:*"
   },
   "devDependencies": {
+    "@letters-patent/example-billing": "workspace:*",
     "@letters-patent/kit": "workspace:*",
     "@types/node": "catalog:"
   }

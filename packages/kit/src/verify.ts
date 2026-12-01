@@ -9,19 +9,19 @@ import { PROFILE_CLAIMS, STANDARD_CLAIMS } from "./standard";
  * the issuer's to know. The warnings tell the author what the bridge must
  * supply and what the provider cannot rely on.
  *
- * @param resource - The Protected Resource Metadata.
+ * @param resource - The Protected Resource Metadata, when the config has one. Without it, no issuer is checked against `authorization_servers`.
  * @param claims - The claims request, when the config has one.
  * @param issuers - The issuers read from their discovery documents.
  */
 export const verify = (
-  resource: Resource,
+  resource: Resource | undefined,
   claims: Claims | undefined,
   issuers: Issuer[],
 ): string[] => {
   const warnings: string[] = [];
   const known = new Set(issuers.map((issuer) => issuer.issuer));
 
-  for (const server of resource.authorization_servers) {
+  for (const server of resource?.authorization_servers ?? []) {
     if (!known.has(server)) {
       warnings.push(
         `authorization server ${server} is listed in the resource document but no issuer in the config publishes it`,
@@ -30,7 +30,10 @@ export const verify = (
   }
 
   for (const issuer of issuers) {
-    if (!resource.authorization_servers.includes(issuer.issuer)) {
+    if (
+      resource !== undefined &&
+      !resource.authorization_servers.includes(issuer.issuer)
+    ) {
       warnings.push(
         `issuer ${issuer.id} (${issuer.issuer}) is not listed in the resource document's authorization_servers`,
       );

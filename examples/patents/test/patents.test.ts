@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { defineSchema } from "letters-patent";
@@ -17,7 +19,7 @@ import { manifest } from "../.dist/manifest.mjs";
 
 describe("the built contract", () => {
   it("carries the vocabularies of the documents", () => {
-    expect(scopes).toEqual(["docs:read", "docs:write", "billing:manage"]);
+    expect(scopes).toEqual(["billing:manage", "docs:read", "docs:write"]);
     expect(roles).toEqual(["admin", "editor", "viewer"]);
     expect(groups).toEqual(["engineering", "sales"]);
     expect(entitlements).toEqual(["beta", "export"]);
@@ -33,7 +35,7 @@ describe("the built contract", () => {
 
   it("types the user by the documents", () => {
     expectTypeOf<Contract["scopes"]>().toEqualTypeOf<
-      readonly ["docs:read", "docs:write", "billing:manage"]
+      readonly ["billing:manage", "docs:read", "docs:write"]
     >();
     expectTypeOf<User["meta"]["plan"]>().toEqualTypeOf<
       "free" | "team" | "enterprise"
@@ -59,11 +61,19 @@ describe("the built contract", () => {
   });
 
   it("describes itself for an interface", () => {
-    expect(manifest.scopes[0]).toEqual({
-      id: "docs:read",
-      name: "Docs Read",
-      description: "Read documents",
-    });
+    expect(manifest.scopes).toEqual([
+      {
+        id: "billing:manage",
+        name: "Billing Manage",
+        description: "Change the plan and payment method",
+      },
+      { id: "docs:read", name: "Docs Read", description: "Read documents" },
+      {
+        id: "docs:write",
+        name: "Docs Write",
+        description: "Create and edit documents",
+      },
+    ]);
     expect(manifest.roles[0]?.description).toBe(
       "Full control of the workspace",
     );
@@ -74,6 +84,21 @@ describe("the built contract", () => {
       essential: true,
       values: ["free", "team", "enterprise"],
     });
+  });
+
+  it("lists the scopes of the preset in its resource metadata", async () => {
+    const resource = JSON.parse(
+      await readFile(
+        new URL("../.dist/resource.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    expect(resource.resource).toBe("https://acme.example");
+    expect(resource.scopes_supported).toEqual([
+      "billing:manage",
+      "docs:read",
+      "docs:write",
+    ]);
   });
 
   it("knows its issuer", () => {

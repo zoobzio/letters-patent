@@ -2,7 +2,8 @@
 
 The kit reads the standard documents an app already has for its
 authorization story and writes the modules the letters-patent runtime needs.
-The input is three documents; a `patent.config.ts` points at them.
+The input is three documents; a `patent.config.ts` points at them, and can
+put the build on top of others as [presets](#presets).
 
 | Document         | Standard                                        | What it gives the contract                                                       |
 | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -51,6 +52,55 @@ export default defineConfig({
 patent build
 ```
 
+## Presets
+
+A shared feature brings part of a contract: the scopes its endpoints check,
+the claims its screens read. It builds them as a package of its own, and
+each app that takes the feature in lists the package under `presets`:
+
+```ts
+// the feature: @acme/billing/patent.config.ts
+export default defineConfig({
+  scopes: ["billing:manage"],
+  claims: "./src/claims.json",
+  describe: { scopes: { "billing:manage": "Change the plan" } },
+});
+
+// the app: patent.config.ts
+export default defineConfig({
+  presets: ["@acme/billing"],
+  resource: "./auth/resource.json",
+  claims: "./auth/claims.json",
+});
+```
+
+A resource document describes one deployed resource (RFC 9728), and a
+feature is none: it leaves `resource` out and names its scopes under
+`scopes`, and its build writes no `resource.json`. A config with `resource`
+names its scopes in the document, and cannot set `scopes`.
+
+A preset is a kit build: a package that exports `./config`, `./manifest`,
+`./issuers`, and `./issuers/*`, a sub-path of a package that holds one
+(`@acme/framework/patents`), or a path to an output directory
+(`../billing/patent`). It resolves from the project root, as an import of
+the project would. The output is one flat build with one contract: nothing
+in it imports the preset, and a preset built on presets of its own carries
+them already.
+
+The presets apply in the order listed, then the project. A layer only adds:
+
+- **Scopes and vocabularies** join, each member once, the presets' first.
+  The app's `resource.json` is written with the scopes of every layer under
+  `scopes_supported`; everything else in it is the app's own.
+- **Claims** join under their names. A claim two layers request must be the
+  same claim in both — the same `values`, the same type — or the build
+  fails, naming both. It is essential when either layer says so.
+- **Descriptions** of a later layer replace those of an earlier one.
+- **Issuers** join under their ids. An id two layers share must name the
+  same issuer.
+
+Nothing removes a member of a preset: its code was written against it.
+
 ## How a claims request lowers
 
 - `roles`, `groups`, `entitlements` must declare `values`; they become the
@@ -85,8 +135,10 @@ The build writes to `patent/` (the `outDir` option):
   published), its capabilities as literal booleans (`code`, `pkce`,
   `refresh`, `revoke`, `endSession`, `userinfo`), its scopes, and a `Claims`
   interface from `claims_supported`. **`issuers`** lists them.
-- **`resource.json`** — the Protected Resource Metadata as authored, to
-  serve at `/.well-known/oauth-protected-resource`.
+- **`resource.json`** — the Protected Resource Metadata as authored, with
+  the scopes of the presets beside its own, to serve at
+  `/.well-known/oauth-protected-resource`. A build with no `resource`
+  writes none.
 
 Each module is an `.mjs` file with a `.d.mts` beside it. A `.patent.json`
 manifest records what was written, so the next build removes what it no
@@ -127,7 +179,7 @@ name. It warns, and goes on, about what the documents cannot settle:
 - `build(options)` runs the whole build: load, generate, write. The CLI
   calls it.
 - `generate(config, options)` resolves and emits without writing.
-- `resolveKit(config, options)` reads the documents and returns the
+- `resolveKit(config, options)` reads the presets and the documents and returns the
   contract, the issuers, the manifest, the documents read, and the
   warnings. A framework module uses this form.
 - `emit(core)` turns a contract — with or without a resource and issuers —
@@ -135,3 +187,5 @@ name. It warns, and goes on, about what the documents cannot settle:
   writes.
 - `parseResource`, `parseClaims`, `parseDiscovery` read one document each; `assemble` builds and proves the contract; `verify`
   cross-checks the documents.
+- `readPreset(root, preset)` reads a kit build back as the layer it was
+  built from; `merge(layers)` joins layers into one.
