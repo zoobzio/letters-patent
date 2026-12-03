@@ -1,5 +1,13 @@
 # @letters-patent/core
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [[`c9c716a`](https://github.com/zoobzio/letters-patent/commit/c9c716a9cccba07345e4eb9419843f7af9a63a3b)]:
+  - @letters-patent/sdk@0.0.6
+  - @letters-patent/schema@0.0.6
+
 ## 0.0.5
 
 ### Patch Changes
