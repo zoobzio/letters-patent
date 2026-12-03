@@ -9,6 +9,8 @@
  * - `exchange` — the token endpoint refused the code or refresh token
  * - `token` — the ID token failed verification
  * - `revoke` — Google refused to revoke the grant
+ * - `refused` — Google vouched for the account and the app's bridge
+ *   refused it: it is no user of the app
  */
 export type GoogleCode =
   | "configuration"
@@ -16,7 +18,8 @@ export type GoogleCode =
   | "flow"
   | "exchange"
   | "token"
-  | "revoke";
+  | "revoke"
+  | "refused";
 
 /**
  * A failure in the Google flow. Carries a `statusCode` so an h3 server

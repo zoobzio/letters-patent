@@ -12,6 +12,7 @@ import {
   addImports,
   addPlugin,
   addRouteMiddleware,
+  addServerHandler,
   addServerImports,
   addTemplate,
   createResolver,
@@ -68,6 +69,20 @@ export interface ModuleOptions {
    * @default "/login"
    */
   login?: string;
+
+  /**
+   * The origin of the server that hosts the auth routes, such as
+   * `https://api.example`: a standalone API, where `defineAuthHandlers`
+   * is. When set, the module serves the routes under `prefix` itself, by
+   * passing each request on to the same path at the origin, and the app
+   * writes no route file. The browser only ever sees the app's own origin,
+   * so the session cookie is the app's and the server render resolves the
+   * user as it does with the routes in the app.
+   *
+   * The value is the default of `runtimeConfig.lettersPatent.origin`, so
+   * `NUXT_LETTERS_PATENT_ORIGIN` sets it per deployment.
+   */
+  origin?: string;
 }
 
 /** What the module writes under `#build/letters-patent/`, and what to watch. */
@@ -174,9 +189,10 @@ const loadContract = async (
  * all speak the app's own vocabulary. It registers the runtime plugin
  * (which builds the `$auth` service and resolves the user during SSR), the
  * named `auth` route middleware, auto-imports `useAuth` and `useUser` in
- * the app, and auto-imports `defineAuthHandlers` in the Nitro server. The
- * user writes two things: their provider, and the one route file that
- * hands it to `defineAuthHandlers`.
+ * the app, and auto-imports `defineAuthHandlers` and `defineSession` in
+ * the Nitro server. The user writes two things: their provider, and the
+ * one route file that hands it to `defineAuthHandlers` — or neither, when
+ * `origin` names the server that holds both.
  */
 const module: NuxtModule<ModuleOptions, ModuleOptions> =
   defineNuxtModule<ModuleOptions>({
@@ -200,6 +216,22 @@ const module: NuxtModule<ModuleOptions, ModuleOptions> =
         throw new Error(
           `letters-patent: \`lettersPatent.login\` must start with "/" — got "${login}".`,
         );
+      }
+
+      if (options.origin !== undefined) {
+        if (!/^https?:\/\//.test(options.origin)) {
+          throw new Error(
+            `letters-patent: \`lettersPatent.origin\` must be an http(s) URL — got "${options.origin}".`,
+          );
+        }
+        nuxt.options.runtimeConfig.lettersPatent = {
+          ...(nuxt.options.runtimeConfig.lettersPatent as object | undefined),
+          origin: options.origin,
+        };
+        addServerHandler({
+          route: `${prefix}/:action`,
+          handler: resolver.resolve("./server/proxy"),
+        });
       }
 
       const { files, documents, warnings } = await loadContract(
@@ -262,6 +294,10 @@ const module: NuxtModule<ModuleOptions, ModuleOptions> =
       addServerImports([
         {
           name: "defineAuthHandlers",
+          from: resolver.resolve("./server/handlers"),
+        },
+        {
+          name: "defineSession",
           from: resolver.resolve("./server/handlers"),
         },
       ]);

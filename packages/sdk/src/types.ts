@@ -26,10 +26,14 @@ export interface State<C extends Contract> {
  * the authentication API returns (a session, a claims object) into the
  * app's own user shape. Written by the app — the one place that knows both
  * sides — and handed to a provider constructor, which closes `C` with it.
+ *
+ * A bridge answers `null` to refuse: the vendor knows who this is, and the
+ * app does not have them as a user — a stranger, or one shut out since.
+ * The provider then establishes no session.
  */
 export type Bridge<Payload, C extends Contract> = (
   payload: Payload,
-) => User<Meta<C>> | Promise<User<Meta<C>>>;
+) => User<Meta<C>> | null | Promise<User<Meta<C>> | null>;
 
 /**
  * An out-of-band continuation: the flow proceeds at `location`, outside

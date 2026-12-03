@@ -10,6 +10,7 @@ import { createGoogleProvider } from "../src/provider";
 import { forget } from "../src/token";
 import { fakeGoogle } from "./google";
 import {
+  bridge,
   cookieOf,
   database,
   flowOf,
@@ -89,7 +90,6 @@ describe("createGoogleProvider", () => {
       const served = serve(await fakeGoogle());
       const response = await served.request("login", {
         method: "POST",
-        navigate: false,
       });
       expect(response.status).toBe(200);
       const body = (await read(response)) as { location: string };
@@ -186,8 +186,8 @@ describe("createGoogleProvider", () => {
         challenge: flow.challenge,
       });
       const response = await served.request("callback", {
+        method: "POST",
         query: { code, state: flow.state },
-        navigate: false,
       });
       expect(response.status).toBe(200);
       await expect(read(response)).resolves.toEqual({ location: "/docs" });
@@ -301,7 +301,7 @@ describe("createGoogleProvider", () => {
       });
       // Nothing was established, so nothing was sealed.
       expect(served.jar.has("letters-patent")).toBe(false);
-      const session = await served.request("session", { navigate: false });
+      const session = await served.request("session");
       await expect(read(session)).resolves.toBeNull();
     });
   });
@@ -312,7 +312,7 @@ describe("createGoogleProvider", () => {
       const served = serve(google);
       await signIn(served, google);
 
-      const response = await served.request("session", { navigate: false });
+      const response = await served.request("session");
       const user = (await read(response)) as Record<string, unknown>;
       expect(user).toMatchObject(ada);
       expect(user.iat).toBeTypeOf("number");
@@ -326,7 +326,7 @@ describe("createGoogleProvider", () => {
 
       database.set(ada.sub, { scopes: ["docs:read"], roles: [], plan: "free" });
       try {
-        const response = await served.request("session", { navigate: false });
+        const response = await served.request("session");
         await expect(read(response)).resolves.toMatchObject({
           scopes: ["docs:read"],
           roles: [],
@@ -343,7 +343,7 @@ describe("createGoogleProvider", () => {
 
     it("answers null without a session", async () => {
       const served = serve(await fakeGoogle());
-      const response = await served.request("session", { navigate: false });
+      const response = await served.request("session");
       await expect(read(response)).resolves.toBeNull();
     });
 
@@ -353,7 +353,7 @@ describe("createGoogleProvider", () => {
       await signIn(served, google);
       served.jar.set("letters-patent", "tampered.cookie");
 
-      const response = await served.request("session", { navigate: false });
+      const response = await served.request("session");
       await expect(read(response)).resolves.toBeNull();
       expect(
         cookieOf(response, "letters-patent")?.attributes.get("max-age"),
@@ -370,7 +370,7 @@ describe("createGoogleProvider", () => {
         secret: "a-brand-new-secret-after-rotation-happened",
       });
       rotated.jar.set("letters-patent", served.jar.get("letters-patent") ?? "");
-      const response = await rotated.request("session", { navigate: false });
+      const response = await rotated.request("session");
       await expect(read(response)).resolves.toBeNull();
     });
 
@@ -381,7 +381,7 @@ describe("createGoogleProvider", () => {
 
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(Date.now() + 61_000);
-      const response = await served.request("session", { navigate: false });
+      const response = await served.request("session");
       await expect(read(response)).resolves.toBeNull();
     });
   });
@@ -391,16 +391,15 @@ describe("createGoogleProvider", () => {
       const google = await fakeGoogle();
       const served = serve(google);
       await signIn(served, google);
-      const before = (await (
-        await served.request("session", { navigate: false })
-      ).json()) as { exp: number };
+      const before = (await (await served.request("session")).json()) as {
+        exp: number;
+      };
 
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(Date.now() + 60_000);
       const calls = google.calls.length;
       const response = await served.request("refresh", {
         method: "POST",
-        navigate: false,
       });
       const after = (await read(response)) as { exp: number };
       expect(after).toMatchObject(ada);
@@ -417,7 +416,6 @@ describe("createGoogleProvider", () => {
       google.profile.name = "Ada King";
       const response = await served.request("refresh", {
         method: "POST",
-        navigate: false,
       });
       await expect(read(response)).resolves.toMatchObject({ name: "Ada King" });
       expect(
@@ -448,7 +446,6 @@ describe("createGoogleProvider", () => {
 
       const response = await served.request("refresh", {
         method: "POST",
-        navigate: false,
       });
       await expect(read(response)).resolves.toBeNull();
       expect(served.jar.has("letters-patent")).toBe(false);
@@ -458,7 +455,6 @@ describe("createGoogleProvider", () => {
       const served = serve(await fakeGoogle());
       const response = await served.request("refresh", {
         method: "POST",
-        navigate: false,
       });
       await expect(read(response)).resolves.toBeNull();
     });
@@ -472,7 +468,6 @@ describe("createGoogleProvider", () => {
 
       const response = await served.request("logout", {
         method: "POST",
-        navigate: false,
       });
       await expect(read(response)).resolves.toBeNull();
       expect(
@@ -481,7 +476,7 @@ describe("createGoogleProvider", () => {
       expect(served.jar.has("letters-patent")).toBe(false);
       expect(google.calls.some((c) => c.url === GOOGLE.revoke)).toBe(false);
 
-      const session = await served.request("session", { navigate: false });
+      const session = await served.request("session");
       await expect(read(session)).resolves.toBeNull();
     });
 
@@ -490,10 +485,55 @@ describe("createGoogleProvider", () => {
       const served = serve(google, { offline: true });
       await signIn(served, google, { refresh: true });
 
-      await served.request("logout", { method: "POST", navigate: false });
+      await served.request("logout", { method: "POST" });
       const revoke = google.calls.find((c) => c.url === GOOGLE.revoke);
       expect(revoke).toBeDefined();
       expect(google.revoked.has(revoke?.form.get("token") ?? "")).toBe(true);
+    });
+  });
+  describe("a bridge that refuses", () => {
+    it("fails the callback and seals no session", async () => {
+      const google = await fakeGoogle();
+      const served = serve(google, {}, () => null);
+
+      const response = await signIn(served, google);
+      expect(response.status).toBe(403);
+      await expect(read(response)).resolves.toEqual({
+        code: "refused",
+        detail: null,
+      });
+      expect(served.jar.has("letters-patent")).toBe(false);
+    });
+
+    it("ends the session of an account refused since, on resolve", async () => {
+      const google = await fakeGoogle();
+      let shut = false;
+      const served = serve(google, {}, (claims) =>
+        shut ? null : bridge(claims),
+      );
+      await signIn(served, google);
+      expect(served.jar.has("letters-patent")).toBe(true);
+
+      shut = true;
+      const response = await served.request("session");
+      await expect(read(response)).resolves.toBeNull();
+      expect(served.jar.has("letters-patent")).toBe(false);
+    });
+
+    it("ends the session of an account refused since, on refresh", async () => {
+      const google = await fakeGoogle();
+      let calls = 0;
+      // The refresh route resolves first: refuse from the second read on.
+      const served = serve(google, {}, (claims) =>
+        ++calls > 2 ? null : bridge(claims),
+      );
+      await signIn(served, google);
+
+      const response = await served.request("refresh", {
+        method: "POST",
+      });
+      await expect(read(response)).resolves.toBeNull();
+      expect(served.jar.has("letters-patent")).toBe(false);
     });
   });
 });

@@ -172,4 +172,11 @@ describe("defineProvider", () => {
     await provider.login(state, schema);
     expect(state.current).toBeNull();
   });
+  it("passes a bridge's refusal through as no user", async () => {
+    const state: State<C> = { current: ada };
+    const provider = createFakeProvider(schema, { session }, () => null);
+
+    await provider.resolve(state, schema);
+    expect(state.current).toBeNull();
+  });
 });

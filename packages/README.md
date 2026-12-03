@@ -8,5 +8,7 @@
 | [`@letters-patent/sdk`](./sdk)       | `packages/sdk`            | Provider SDK (`defineProvider`, `defineState`)                       |
 | [`@letters-patent/schema`](./schema) | `packages/schema`         | The `User` contract and runtime validation                           |
 
-Auth-provider and framework integrations live in
-[`../integrations`](../integrations).
+Framework integrations — [`@letters-patent/h3`](../integrations/h3) and
+[`@letters-patent/nuxt`](../integrations/nuxt) — live in
+[`../integrations`](../integrations); auth providers live in
+[`../providers`](../providers).

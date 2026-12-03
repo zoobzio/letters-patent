@@ -150,8 +150,20 @@ importers:
         specifier: 'catalog:'
         version: 25.9.9
 
+  integrations/h3:
+    dependencies:
+      h3:
+        specifier: 'catalog:'
+        version: 1.15.11
+      letters-patent:
+        specifier: workspace:*
+        version: link:../../packages/letters-patent
+
   integrations/nuxt:
     dependencies:
+      '@letters-patent/h3':
+        specifier: workspace:*
+        version: link:../h3
       '@letters-patent/kit':
         specifier: workspace:*
         version: link:../../packages/kit

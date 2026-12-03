@@ -13,6 +13,7 @@
       "@letters-patent/core",
       "@letters-patent/sdk",
       "@letters-patent/schema",
+      "@letters-patent/h3",
       "@letters-patent/nuxt",
       "@letters-patent/google"
     ]

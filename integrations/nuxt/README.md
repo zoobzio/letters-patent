@@ -81,6 +81,15 @@ export default defineAuthHandlers(schema, (event) =>
 That's the whole wiring. The browser-side transport that calls these routes
 ships with the module.
 
+`defineAuthHandlers` is [`@letters-patent/h3`](../h3)'s, auto-imported in
+the Nitro server with `defineSession` — the user of a request, for a
+server middleware or a route of the app's own:
+
+```ts
+const session = defineSession(schema, provider);
+const user = await session(event); // User | null
+```
+
 ## Usage
 
 ```vue
@@ -108,8 +117,8 @@ the flow in `callback`. The handlers serve both:
   answers with the location as data and the transport navigates the browser
   there. State is untouched until the flow returns.
 - A plain link or `navigateTo(..., { external: true })` to
-  `${prefix}/login?redirect=/editor` works too: a navigating browser is sent
-  on with a 302, and `redirect` names the in-app path to land on afterwards
+  `${prefix}/login?redirect=/editor` works too: a GET is sent on with a
+  302, and `redirect` names the in-app path to land on afterwards
   (an off-site value is ignored). The `auth` middleware already leaves the
   attempted path in the login page's `redirect` query parameter to pass on.
 - The auth host sends the browser back to `${prefix}/callback`, which the
@@ -154,6 +163,39 @@ export default defineAuthHandlers(schema, (event) => {
 });
 ```
 
+## Sign-in in another server
+
+An app whose sign-in lives in a standalone API — an h3 server with
+[`@letters-patent/h3`](../h3)'s `defineAuthHandlers` — names the API's
+origin and writes no provider and no route file:
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ["@letters-patent/nuxt"],
+  lettersPatent: {
+    preset: "@acme/patents",
+    origin: "http://localhost:3002",
+  },
+});
+```
+
+The module then serves `${prefix}/:action` itself, by passing each request
+on to the same path at the origin and handing the answer back as it was
+given — redirects and cookies included. The browser only ever sees the
+app's origin: the session cookie is the app's own, `useAuth()`, the `auth`
+middleware and the server render work as they do with the routes in the
+app, and nothing is cross-origin.
+
+- The option is the default of `runtimeConfig.lettersPatent.origin`, so
+  `NUXT_LETTERS_PATENT_ORIGIN` sets it per deployment.
+- The API mounts its auth routes at the same path as the module's `prefix`.
+- The API builds its provider's redirect URI for the app's origin, not its
+  own — `https://app.example/api/auth/callback` — since that is where the
+  auth host sends the browser back.
+- The app and the API share the contract: the same preset, or the same kit
+  build.
+
 ## Protecting pages
 
 The module registers a named `auth` route middleware. Opt in per page, and
@@ -178,13 +220,14 @@ typed by the contract, so an undeclared member fails to compile.
 
 ## Options
 
-| Option     | Default            | Description                                                                                                                                           |
-| ---------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract` | —                  | The app's contract, declared inline. When set, neither a preset nor the kit config is read.                                                           |
-| `preset`   | —                  | A package that exports a kit build, such as one published from `patent build`. Read when `contract` is absent.                                        |
-| `config`   | `patent.config.ts` | The kit config to build the contract from, relative to the project root. Read when `contract` and `preset` are absent.                                |
-| `prefix`   | `"/api/auth"`      | The route prefix the auth endpoints live under. The handler file must sit at the matching Nitro path (`server/api/auth/[action].ts` for the default). |
-| `login`    | `"/login"`         | The route the `auth` middleware sends unauthenticated visitors to, with the attempted path as a `redirect` query parameter.                           |
+| Option     | Default            | Description                                                                                                                                            |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contract` | —                  | The app's contract, declared inline. When set, neither a preset nor the kit config is read.                                                            |
+| `preset`   | —                  | A package that exports a kit build, such as one published from `patent build`. Read when `contract` is absent.                                         |
+| `config`   | `patent.config.ts` | The kit config to build the contract from, relative to the project root. Read when `contract` and `preset` are absent.                                 |
+| `prefix`   | `"/api/auth"`      | The route prefix the auth endpoints live under. The handler file must sit at the matching Nitro path (`server/api/auth/[action].ts` for the default).  |
+| `login`    | `"/login"`         | The route the `auth` middleware sends unauthenticated visitors to, with the attempted path as a `redirect` query parameter.                            |
+| `origin`   | —                  | The origin of the server that hosts the auth routes. When set, the module serves `prefix` by passing each request on there; the app has no route file. |
 
 A kit config can list `presets` of its own: kit builds whose scopes and
 claims join the app's. The module builds them in with the config, and Nuxt
@@ -209,7 +252,7 @@ watches their modules with the documents.
   continuation rather than a user sends the browser to the auth host.
 - The handlers serve `session`, `login`, `callback`, `logout`, and
   `refresh`. A continuation a provider returns from `login` or `callback`
-  becomes a 302 for a navigating browser (`Sec-Fetch-Mode: navigate`, or an
-  `Accept` for HTML) and data for a fetch.
+  becomes a 302 for a GET — a browser arriving by a link, or sent back by
+  the auth host — and data for the transport's POST.
 - The user's provider runs only inside the server handlers, constructed per
   request with the h3 event; the auth host never reaches the browser.

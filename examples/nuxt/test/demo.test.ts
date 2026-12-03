@@ -31,7 +31,6 @@ const request = (
   init: {
     cookie?: string;
     method?: string;
-    navigate?: boolean;
     query?: string;
   } = {},
 ) =>
@@ -39,7 +38,6 @@ const request = (
     new Request(`http://acme.test/api/auth/${action}${init.query ?? ""}`, {
       method: init.method ?? "GET",
       headers: {
-        "sec-fetch-mode": init.navigate === false ? "cors" : "navigate",
         ...(init.cookie === undefined ? {} : { cookie: init.cookie }),
       },
       redirect: "manual",
@@ -57,13 +55,12 @@ const session = `${COOKIE}=${ada.claims.sub}`;
 
 describe("the stubbed provider", () => {
   it("answers no user without a session", async () => {
-    const response = await request("session", { navigate: false });
+    const response = await request("session");
     expect(await body(response)).toBeNull();
   });
 
   it("signs a demo account in and sends the browser on", async () => {
     const response = await request("login", {
-      method: "POST",
       query: `?as=${ada.claims.sub}&redirect=/docs`,
     });
     expect(response.status).toBe(302);
@@ -73,7 +70,6 @@ describe("the stubbed provider", () => {
 
   it("sends an unknown account back to the login page", async () => {
     const response = await request("login", {
-      method: "POST",
       query: "?as=nobody",
     });
     expect(response.headers.get("location")).toBe("/login");
@@ -82,7 +78,6 @@ describe("the stubbed provider", () => {
 
   it("refuses an external redirect", async () => {
     const response = await request("login", {
-      method: "POST",
       query: `?as=${ada.claims.sub}&redirect=//evil.test`,
     });
     expect(response.headers.get("location")).toBe("/");
@@ -91,7 +86,6 @@ describe("the stubbed provider", () => {
   it("establishes the user through the bridge on every request", async () => {
     const response = await request("session", {
       cookie: session,
-      navigate: false,
     });
     expect(await body(response)).toEqual({
       sub: ada.claims.sub,
@@ -109,7 +103,6 @@ describe("the stubbed provider", () => {
   it("clears a session for an account the app no longer knows", async () => {
     const response = await request("session", {
       cookie: `${COOKIE}=gone`,
-      navigate: false,
     });
     expect(await body(response)).toBeNull();
     expect(response.headers.get("set-cookie")).toContain(`${COOKIE}=;`);
@@ -119,7 +112,6 @@ describe("the stubbed provider", () => {
     const response = await request("logout", {
       method: "POST",
       cookie: session,
-      navigate: false,
     });
     expect(await body(response)).toBeNull();
     expect(response.headers.get("set-cookie")).toContain(`${COOKIE}=;`);
@@ -129,7 +121,6 @@ describe("the stubbed provider", () => {
     const response = await request("refresh", {
       method: "POST",
       cookie: session,
-      navigate: false,
     });
     expect(await body(response)).toMatchObject({ sub: ada.claims.sub });
   });

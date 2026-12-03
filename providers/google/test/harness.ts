@@ -8,7 +8,6 @@ import {
   createApp,
   createRouter,
   eventHandler,
-  getHeader,
   getRouterParam,
   sendRedirect,
   setResponseStatus,
@@ -60,8 +59,6 @@ export const bridge: Bridge<GoogleClaims, C> = async (claims) => {
 export interface RequestOptions {
   method?: "GET" | "POST";
   query?: Record<string, string>;
-  /** A top-level navigation (the default) or a fetch from the transport. */
-  navigate?: boolean;
   headers?: Record<string, string>;
 }
 
@@ -77,8 +74,8 @@ export interface Served {
 /**
  * Serves the auth routes the way the Nuxt integration's `defineAuthHandlers`
  * does, over a real h3 app: the provider is constructed per request with
- * the event, and a continuation becomes a 302 for a navigating browser or
- * data for a fetch. A `GoogleError` is answered as `{ code, detail }` with
+ * the event, and a continuation becomes a 302 for a GET or data for any
+ * other method. A `GoogleError` is answered as `{ code, detail }` with
  * its status so tests can read where a flow failed.
  */
 export const serve = (
@@ -107,7 +104,7 @@ export const serve = (
         },
         bridging,
       );
-      const navigating = getHeader(event, "sec-fetch-mode") === "navigate";
+      const navigating = event.method === "GET";
 
       try {
         switch (action) {
@@ -159,10 +156,7 @@ export const serve = (
 
   return {
     jar,
-    async request(
-      action,
-      { method = "GET", query = {}, navigate = true, headers = {} } = {},
-    ) {
+    async request(action, { method = "GET", query = {}, headers = {} } = {}) {
       const url = new URL(`http://app.test/api/auth/${action}`);
       for (const [key, value] of Object.entries(query)) {
         url.searchParams.set(key, value);
@@ -173,7 +167,6 @@ export const serve = (
           method,
           headers: {
             ...(cookie === "" ? {} : { cookie }),
-            "sec-fetch-mode": navigate ? "navigate" : "cors",
             ...headers,
           },
         }),

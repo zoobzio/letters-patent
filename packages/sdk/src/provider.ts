@@ -16,7 +16,9 @@ import type { Bridge, Provider } from "./types";
  * The bridge the implementation receives is instrumented: it awaits the
  * app's bridge (which may reach a database for the user's grants) and
  * proves the result against the schema, so the author assigns
- * `state.current = await bridge(payload)` and never parses.
+ * `state.current = await bridge(payload)` and never parses. A bridge that
+ * refuses the payload answers `null`, which passes through unproven: the
+ * same assignment leaves no user.
  */
 export const defineProvider = <Options, Payload>(
   impl: (
@@ -31,7 +33,7 @@ export const defineProvider = <Options, Payload>(
   ): Provider<C> => {
     return impl(options, async (payload) => {
       const results = await bridge(payload);
-      return schema.parse.user(results);
+      return results === null ? null : schema.parse.user(results);
     });
   };
 };

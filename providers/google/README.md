@@ -59,6 +59,11 @@ The provider adds the session's `issued` and `expires` to the user unless
 the bridge set them itself, so `patent.stale` reports the session's own
 lifetime.
 
+A bridge that answers `null` refuses the account: Google knows who this
+is, and the app does not have them as a user. The callback then fails with
+a `refused` error (403) and sets no session, and a session of an account
+refused since is cleared the next time it is resolved or refreshed.
+
 ## The flow
 
 - **`login`** records the flow — CSRF `state`, ID token `nonce`, PKCE
@@ -109,6 +114,24 @@ the request arrived over HTTPS.
 A `GoogleError` carries where the flow failed in `code` — `configuration`,
 `denied` (Google refused the authorization: the user declined, the hosted
 domain did not match), `flow` (no flow in progress, `state` mismatch, no
-code), `exchange`, `token`, `revoke` — Google's own error string in
+code), `exchange`, `token`, `revoke`, `refused` (the bridge refused the
+account) — Google's own error string in
 `detail` when there is one, and a `statusCode` an h3 server answers with
 instead of a 500.
+
+## In an API's document
+
+The session travels in a cookie, which an OpenAPI document names as a
+security scheme. `securityScheme()` is that scheme, over the cookie name the
+provider uses — `DEFAULT_COOKIE`, or the `cookie.name` it is given:
+
+```ts
+import { securityScheme } from "@letters-patent/google";
+
+components: {
+  securitySchemes: {
+    session: securityScheme();
+  }
+}
+// { type: "apiKey", in: "cookie", name: "letters-patent", description: … }
+```

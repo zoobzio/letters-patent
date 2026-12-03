@@ -115,21 +115,34 @@ const single = (value: unknown): string | undefined =>
  * looking the user up by `sub` or `email`. The provider adds the session's
  * `iat` and `exp` (epoch seconds) to whatever the bridge returns, unless the
  * bridge set them itself.
+ *
+ * A bridge that answers `null` refuses the account: the callback fails
+ * with a `refused` error and sets no session, and a session of an account
+ * refused since — on `resolve` or `refresh` — is cleared.
  */
 export const createGoogleProvider = defineProvider<GoogleOptions, GoogleClaims>(
   (options, bridge) => {
     const settings = settle(options);
 
+    /**
+     * Establishes the user of a session through the bridge. `false` when
+     * the bridge refuses the account, which leaves no user.
+     */
     const establish = async (
       state: State<Contract>,
       current: Session,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       const user = await bridge(current.claims);
+      if (user === null) {
+        state.current = null;
+        return false;
+      }
       state.current = {
         iat: Math.floor(current.issued / 1000),
         exp: Math.floor(current.expires / 1000),
         ...user,
       };
+      return true;
     };
 
     return {
@@ -188,9 +201,16 @@ export const createGoogleProvider = defineProvider<GoogleOptions, GoogleClaims>(
           nonce: flow.nonce,
         });
 
-        // Establish first: a bridge that fails leaves no cookie behind.
+        // Establish first: a bridge that fails or refuses leaves no cookie
+        // behind.
         const current = session(settings, claims, tokens.refresh_token);
-        await establish(state, current);
+        if (!(await establish(state, current))) {
+          throw new GoogleError(
+            "refused",
+            "The account is not a user of the app",
+            { statusCode: 403 },
+          );
+        }
         await writeSession(settings, current);
         return { location: flow.redirect };
       },
@@ -201,7 +221,10 @@ export const createGoogleProvider = defineProvider<GoogleOptions, GoogleClaims>(
           state.current = null;
           return;
         }
-        await establish(state, current);
+        // A session of an account the bridge refuses now is over.
+        if (!(await establish(state, current))) {
+          clearSession(settings);
+        }
       },
 
       refresh: async (state) => {
@@ -232,7 +255,10 @@ export const createGoogleProvider = defineProvider<GoogleOptions, GoogleClaims>(
           }
         }
         const next = session(settings, claims, current.refresh);
-        await establish(state, next);
+        if (!(await establish(state, next))) {
+          clearSession(settings);
+          return;
+        }
         await writeSession(settings, next);
       },
 

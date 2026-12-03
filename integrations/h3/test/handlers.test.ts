@@ -4,7 +4,7 @@ import type { Provider } from "letters-patent/sdk";
 import type { H3Event } from "h3";
 import { SchemaError, defineSchema } from "letters-patent";
 
-// The handler only uses these three h3 helpers; stub them so the dispatcher
+// The handler only uses these h3 helpers; stub them so the dispatcher
 // can be driven with a plain fake event. `defineEventHandler` becomes
 // identity, so the returned handler is the raw async function.
 const sendRedirect = vi.fn(
@@ -16,14 +16,13 @@ const sendRedirect = vi.fn(
 vi.mock("h3", () => ({
   defineEventHandler: (fn: unknown) => fn,
   getRouterParam: (event: FakeEvent, name: string) => event.params[name],
-  getHeader: (event: FakeEvent, name: string) => event.headers[name],
   sendRedirect: (event: FakeEvent, location: string, code: number) =>
     sendRedirect(event, location, code),
   createError: (opts: { statusCode: number; statusMessage: string }) =>
     Object.assign(new Error(opts.statusMessage), opts),
 }));
 
-import { defineAuthHandlers } from "../../src/server/handlers";
+import { defineAuthHandlers } from "../src/handlers";
 
 const schema = defineSchema({
   scopes: ["docs:read"],
@@ -37,7 +36,7 @@ type C = (typeof schema)["base"];
 
 interface FakeEvent {
   params: Record<string, string>;
-  headers: Record<string, string>;
+  method: string;
   redirected?: { location: string; code: number };
 }
 
@@ -72,15 +71,13 @@ function handlers(provider: Provider<C>) {
   return { handle, construct };
 }
 
-function event(
-  action: string,
-  headers: Record<string, string> = { "sec-fetch-mode": "cors" },
-): FakeEvent {
-  return { params: { action }, headers };
+/** A fetch from the transport, which POSTs what may continue elsewhere. */
+function event(action: string, method = "POST"): FakeEvent {
+  return { params: { action }, method };
 }
 
-const navigating = (action: string): FakeEvent =>
-  event(action, { "sec-fetch-mode": "navigate" });
+/** A browser arriving by a link, or sent back by the auth host. */
+const navigating = (action: string): FakeEvent => event(action, "GET");
 
 describe("defineAuthHandlers", () => {
   beforeEach(() => {
@@ -141,7 +138,7 @@ describe("defineAuthHandlers", () => {
     expect(sendRedirect).not.toHaveBeenCalled();
   });
 
-  it("login sends a navigating browser on with a 302", async () => {
+  it("login sends a browser arriving by GET on with a 302", async () => {
     const provider = fakeProvider({
       login: vi.fn(async () => ({
         location: "https://auth.example/authorize",
@@ -154,26 +151,6 @@ describe("defineAuthHandlers", () => {
     expect(request.redirected).toEqual({
       location: "https://auth.example/authorize",
       code: 302,
-    });
-  });
-
-  it("falls back to the Accept header when the browser does not say", async () => {
-    const provider = fakeProvider({
-      login: vi.fn(async () => ({
-        location: "https://auth.example/authorize",
-      })),
-    });
-    const { handle } = handlers(provider);
-    const request = event("login", {
-      accept: "text/html,application/xhtml+xml",
-    });
-
-    await handle(request);
-    expect(request.redirected?.location).toBe("https://auth.example/authorize");
-
-    const fetching = event("login", { accept: "application/json" });
-    await expect(handle(fetching)).resolves.toEqual({
-      location: "https://auth.example/authorize",
     });
   });
 

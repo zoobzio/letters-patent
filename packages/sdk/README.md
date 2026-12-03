@@ -57,6 +57,19 @@ const provider = createGoogleProvider(schema, options, async (claims) => {
 });
 ```
 
+A bridge answers `null` to refuse: the auth host vouches for the account,
+and the app does not have it as a user. The instrumented bridge passes the
+refusal through, so `state.current = await bridge(payload)` leaves no user;
+a provider that holds a session of its own ends it.
+
+```ts
+const provider = createGoogleProvider(schema, options, async (claims) => {
+  const account = await db.account.findBySubject(claims.sub);
+  if (account === null || account.disabled) return null;
+  return { sub: claims.sub, scopes: account.scopes, meta: { id: account.id } };
+});
+```
+
 ## Redirect-based flows
 
 A flow that leaves the app — OAuth, OpenID Connect — has two legs, and the
@@ -80,7 +93,7 @@ callback: async (state) => {
 ```
 
 A `Redirect` is data: the provider never writes a response. The host — an
-integration's server handlers — turns it into a 302 for a navigating browser
+integration's server handlers — turns it into a 302 for a browser arriving by GET
 or hands it to the browser transport as data. `callback` is driven by those
 handlers alone; the service's own lifecycle has `login`, `logout`, `resolve`,
 and `refresh`.

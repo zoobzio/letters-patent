@@ -9,3 +9,8 @@ export declare function useRequestFetch(): (
   url: string,
   options?: { method: "POST"; body?: unknown },
 ) => Promise<unknown>;
+
+/** The slice of the Nitro runtime config the auth proxy reads. */
+export declare function useRuntimeConfig(event?: unknown): {
+  lettersPatent: { origin: string };
+};
